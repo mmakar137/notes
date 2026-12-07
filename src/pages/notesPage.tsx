@@ -3,6 +3,7 @@ import type { Note, NotesFilters } from "../types"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useWindowVirtualizer } from "@tanstack/react-virtual"
 import { fetchNotes, OWN_NOTES_ONLY_MESSAGE, DB_LINK } from "../utils"
+import { setFilterValues } from "../filterParams"
 import NoteFilterForm from "../components/NoteFilterForm"
 import { useAuthStore } from "../store/authState"
 import { useToastStore } from "../store/toastState"
@@ -37,6 +38,11 @@ export default function NotesPage() {
     [debouncedSearch, filters.showHidden, filters.sort, filters.perPage, filters.page]
   )
 
+  const requestParams = useMemo(
+    () => setFilterValues(new URLSearchParams(), requestFilters),
+    [requestFilters]
+  )
+
   const handleFilterChange = useCallback((patch: Partial<NotesFilters>) => {
     setFilters((prev) => {
       const next = { ...prev, ...patch }
@@ -52,7 +58,7 @@ export default function NotesPage() {
 
     const controller = new AbortController()
 
-    fetchNotes(requestFilters, user.id, controller.signal)
+    fetchNotes(requestParams, user.id, controller.signal)
       .then((result) => {
         setNotes(result.notes)
         setPages(result.pages)
@@ -65,7 +71,7 @@ export default function NotesPage() {
 
     return () => controller.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requestFilters, user?.id])
+  }, [requestParams, user?.id])
 
   const allTags = useMemo(
     () => Array.from(new Set(notes.flatMap((n) => n.tags))),

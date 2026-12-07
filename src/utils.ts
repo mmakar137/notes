@@ -1,4 +1,5 @@
-import type { Note, NoteDTO, NotesFilters } from "./types"
+import { readFilters } from "./filterParams"
+import type { Note, NoteDTO } from "./types"
 
 export const DB_LINK = "http://localhost:3000"
 export const OWN_NOTES_ONLY_MESSAGE = "You can only work with your own notes."
@@ -11,21 +12,22 @@ export interface NotesPageResult {
 }
 
 export async function fetchNotes(
-  filters: NotesFilters,
+  filters: URLSearchParams,
   userId: string,
   signal?: AbortSignal
 ): Promise<NotesPageResult> {
+  const values = readFilters(filters)
   const params = new URLSearchParams()
   params.set("authorId", userId)
-  params.set("_sort", filters.sort === "asc" ? "createdAt" : "-createdAt")
-  params.set("_per_page", String(filters.perPage || 10))
-  params.set("_page", String(filters.page || 1))
+  params.set("_sort", values.sort === "asc" ? "createdAt" : "-createdAt")
+  params.set("_per_page", String(values.perPage))
+  params.set("_page", String(values.page))
 
-  if (!filters.showHidden) {
+  if (!values.showHidden) {
     params.set("hidden", "false")
   }
 
-  const search = filters.search.trim()
+  const search = values.search.trim()
   if (search) {
     params.set(
       "_where",
