@@ -6,6 +6,7 @@ import NoteFilterForm from "../components/NoteFilterForm"
 import { useAuthStore } from "../store/authState"
 import { useToastStore } from "../store/toastState"
 import { Navigate } from "react-router"
+import useDebounce from "../hooks/useDebounce"
 
 export default function NotesPage() {
   const { user } = useAuthStore()
@@ -15,6 +16,7 @@ export default function NotesPage() {
   const [filters, setFilters] = useState<NoteFilters>({
     sort: (params) => params.set("_sort", "-createdAt"),
   })
+  const debouncedFilters = useDebounce(filters)
   const [selectedTags, setSelectedTags] = useState<string[]>([])
 
   const handleFilterChange = (
@@ -29,7 +31,7 @@ export default function NotesPage() {
       return Promise.resolve()
     }
 
-    const params = Object.values(filters).reduce(
+    const params = Object.values(debouncedFilters).reduce(
       (acc, fn) => {
         fn(acc)
         return acc
@@ -62,7 +64,7 @@ export default function NotesPage() {
   useEffect(() => {
     refetchNotes()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters, user?.id])
+  }, [debouncedFilters, user?.id])
 
   const allTags = Array.from(new Set(notes.flatMap((n) => n.tags)))
 
