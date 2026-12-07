@@ -3,55 +3,77 @@ import type { Note, NotesFilters } from "../types"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useWindowVirtualizer } from "@tanstack/react-virtual"
 import { fetchNotes, OWN_NOTES_ONLY_MESSAGE, DB_LINK } from "../utils"
-import { setFilterValues } from "../filterParams"
+import {
+  readFilters,
+  readSelectedTags,
+  setFilterValues,
+  withDefaultFilters,
+} from "../filterParams"
 import NoteFilterForm from "../components/NoteFilterForm"
 import { useAuthStore } from "../store/authState"
 import { useToastStore } from "../store/toastState"
-import { Navigate } from "react-router"
+import { Navigate, useSearchParams } from "react-router"
 import useDebounce from "../hooks/useDebounce"
-
-const DEFAULT_FILTERS: NotesFilters = {
-  search: "",
-  showHidden: false,
-  sort: "desc",
-  perPage: 10,
-  page: 1,
-}
 
 export default function NotesPage() {
   const user = useAuthStore((state) => state.user)
   const addToast = useToastStore((state) => state.addToast)
+  const [searchParams, setSearchParams] = useSearchParams()
   const [notes, setNotes] = useState<Note[]>([])
   const [error, setError] = useState("")
   const [pages, setPages] = useState(1)
-  const [filters, setFilters] = useState<NotesFilters>(DEFAULT_FILTERS)
-  const [selectedTags, setSelectedTags] = useState<string[]>([])
   const listRef = useRef<HTMLDivElement>(null)
   const [columns, setColumns] = useState(1)
   const [scrollMargin, setScrollMargin] = useState(0)
 
+  const filters = useMemo(() => readFilters(searchParams), [searchParams])
+  const selectedTags = useMemo(
+    () => readSelectedTags(searchParams),
+    [searchParams]
+  )
+
+  // Keep the URL in a canonical shape. This also restores defaults when a
+  // link (for example the header "Notes" link) clears the query string.
+  useEffect(() => {
+    const normalized = withDefaultFilters(searchParams)
+    if (normalized.toString() !== searchParams.toString()) {
+      setSearchParams(normalized, { replace: true })
+    }
+  }, [searchParams, setSearchParams])
+
   const debouncedSearch = useDebounce(filters.search)
 
-  const requestFilters = useMemo(
-    () => ({ ...filters, search: debouncedSearch }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- search is applied via debouncedSearch; only non-search fields should trigger immediately
-    [debouncedSearch, filters.showHidden, filters.sort, filters.perPage, filters.page]
-  )
-
   const requestParams = useMemo(
-    () => setFilterValues(new URLSearchParams(), requestFilters),
-    [requestFilters]
+    () =>
+      setFilterValues(new URLSearchParams(), {
+        search: debouncedSearch,
+        showHidden: filters.showHidden,
+        sort: filters.sort,
+        perPage: filters.perPage,
+        page: filters.page,
+      }),
+    [
+      debouncedSearch,
+      filters.showHidden,
+      filters.sort,
+      filters.perPage,
+      filters.page,
+    ]
   )
 
-  const handleFilterChange = useCallback((patch: Partial<NotesFilters>) => {
-    setFilters((prev) => {
-      const next = { ...prev, ...patch }
-      if (!("page" in patch)) {
-        next.page = 1
-      }
-      return next
-    })
-  }, [])
+  const handleFilterChange = useCallback(
+    (patch: Partial<NotesFilters>) => {
+      setSearchParams((prev) => setFilterValues(prev, patch))
+    },
+    [setSearchParams]
+  )
+
+  const handleTagsChange = useCallback(
+    (tags: string[]) => {
+      setSearchParams((prev) => setFilterValues(prev, { tags }))
+    },
+    [setSearchParams]
+  )
 
   useEffect(() => {
     if (!user) return
@@ -148,7 +170,7 @@ export default function NotesPage() {
         onFilterChange={handleFilterChange}
         allTags={allTags}
         selectedTags={selectedTags}
-        onTagsChange={setSelectedTags}
+        onTagsChange={handleTagsChange}
       />
       {error && (
         <p className="mb-6 w-full max-w-[560px] rounded-[10px] border border-red-500/20 bg-[var(--color-error-bg)] px-4 py-3 text-[0.9rem] text-[var(--color-error-text)]">
