@@ -18,10 +18,15 @@ export interface NoteDTO {
   tags: string[]
 }
 
-export type NoteFilters = Record<
-  string,
-  (params: URLSearchParams) => void
->
+export type NotesSort = "desc" | "asc"
+
+export interface NotesFilters {
+  search: string
+  showHidden: boolean
+  sort: NotesSort
+  perPage: number
+  page: number
+}
 
 export interface User {
   "id": string
