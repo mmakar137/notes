@@ -1,6 +1,7 @@
 import NoteCard from "../components/NoteCard"
 import type { Note, NoteDTO, NoteFilters } from "../types"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useWindowVirtualizer } from "@tanstack/react-virtual"
 import { DB_LINK, mapNoteFromDTO, OWN_NOTES_ONLY_MESSAGE } from "../utils"
 import NoteFilterForm from "../components/NoteFilterForm"
 import { useAuthStore } from "../store/authState"
@@ -16,6 +17,9 @@ export default function NotesPage() {
     sort: (params) => params.set("_sort", "-createdAt"),
   })
   const [selectedTags, setSelectedTags] = useState<string[]>([])
+  const listRef = useRef<HTMLDivElement>(null)
+  const [columns, setColumns] = useState(1)
+  const [scrollMargin, setScrollMargin] = useState(0)
 
   const handleFilterChange = useCallback(
     (filter: string, fn: (params: URLSearchParams) => void) => {
@@ -77,6 +81,33 @@ export default function NotesPage() {
     [notes, selectedTags]
   )
 
+  useLayoutEffect(() => {
+    const el = listRef.current
+    if (!el) return
+
+    const update = () => {
+      const width = el.clientWidth
+      const gap = 20
+      const minCardWidth = 260
+      const nextColumns = Math.max(1, Math.floor((width + gap) / (minCardWidth + gap)))
+      setColumns((prev) => (prev === nextColumns ? prev : nextColumns))
+      setScrollMargin(el.offsetTop)
+    }
+
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [visibleNotes.length])
+
+  const rowCount = Math.ceil(visibleNotes.length / columns)
+  const rowVirtualizer = useWindowVirtualizer({
+    count: rowCount,
+    estimateSize: () => 220,
+    overscan: 2,
+    scrollMargin,
+  })
+
   const handleDelete = useCallback(
     (note: Note) => {
       if (note.authorId !== user?.id) {
@@ -119,14 +150,45 @@ export default function NotesPage() {
       {visibleNotes.length === 0 ? (
         <p>No notes found</p>
       ) : (
-        <div className="grid w-full grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-5">
-          {visibleNotes.map((note) => (
-            <NoteCard
-              key={note.id}
-              note={note}
-              onDelete={handleDelete}
-            ></NoteCard>
-          ))}
+        <div ref={listRef} className="w-full">
+          <div
+            style={{
+              height: `${rowVirtualizer.getTotalSize()}px`,
+              width: "100%",
+              position: "relative",
+            }}
+          >
+            {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+              const start = virtualRow.index * columns
+              const rowNotes = visibleNotes.slice(start, start + columns)
+
+              return (
+                <div
+                  key={virtualRow.key}
+                  data-index={virtualRow.index}
+                  ref={rowVirtualizer.measureElement}
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    width: "100%",
+                    transform: `translateY(${virtualRow.start - scrollMargin}px)`,
+                  }}
+                >
+                  <div
+                    className="grid gap-5 pb-5"
+                    style={{
+                      gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+                    }}
+                  >
+                    {rowNotes.map((note) => (
+                      <NoteCard key={note.id} note={note} onDelete={handleDelete} />
+                    ))}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
         </div>
       )}
     </div>
