@@ -11,7 +11,7 @@ import {
 
 export default function NoteViewPage() {
   const { id } = useParams()
-  const { user } = useAuthStore()
+  const user = useAuthStore((state) => state.user)
   const [note, setNote] = useState<Note | null>(null)
   const [error, setError] = useState("")
 

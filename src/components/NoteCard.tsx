@@ -1,3 +1,4 @@
+import { memo } from "react"
 import { Link } from "react-router"
 import { useFavoritesStore } from "../store/favoritesState"
 import { useToastStore } from "../store/toastState"
@@ -5,10 +6,10 @@ import type { Note } from "../types"
 
 interface Props {
   note: Note
-  onDelete: (id: string) => void
+  onDelete: (note: Note) => void
 }
 
-export default function NoteCard({ note, onDelete }: Props) {
+function NoteCard({ note, onDelete }: Props) {
   const isFavorite = useFavoritesStore(
     (state) => state.favoriteNoteIds.includes(note.id)
   )
@@ -107,7 +108,7 @@ export default function NoteCard({ note, onDelete }: Props) {
         </Link>
         <button
           type="button"
-          onClick={() => onDelete(note.id)}
+          onClick={() => onDelete(note)}
           className="mt-auto self-start rounded-md border border-transparent px-3 py-1.5 text-sm font-medium text-slate-500 dark:text-slate-400 transition-colors duration-200 hover:border-red-200 hover:bg-red-50 dark:hover:bg-red-950 hover:text-red-600 dark:hover:text-red-300 focus:outline-none focus:ring-2 focus:ring-red-200"
         >
           Delete
@@ -116,3 +117,5 @@ export default function NoteCard({ note, onDelete }: Props) {
     </article>
   )
 }
+
+export default memo(NoteCard)

@@ -18,7 +18,7 @@ export default function RegisterPage() {
   const [error, setError] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
   const navigate = useNavigate()
-  const { login } = useAuthStore()
+  const login = useAuthStore((state) => state.login)
   const addToast = useToastStore((state) => state.addToast)
 
   const {

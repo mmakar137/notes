@@ -9,7 +9,7 @@ import { DB_LINK, OWN_NOTES_ONLY_MESSAGE } from "../utils"
 export default function CreateNotePage() {
   const [error, setError] = useState("")
   const navigate = useNavigate()
-  const { user } = useAuthStore()
+  const user = useAuthStore((state) => state.user)
   const addToast = useToastStore((state) => state.addToast)
 
   const handleSubmit = (note: Note): Promise<boolean> => {

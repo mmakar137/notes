@@ -73,7 +73,7 @@ function parseTags(raw: string): string[] {
 export default function EditNotePage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { user } = useAuthStore()
+  const user = useAuthStore((state) => state.user)
   const addToast = useToastStore((state) => state.addToast)
   const [error, setError] = useState("")
   const [loaded, setLoaded] = useState(false)

@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { memo, useEffect } from "react"
 import { useToastStore } from "../store/toastState"
 
 interface ToastItemProps {
@@ -6,7 +6,7 @@ interface ToastItemProps {
   message: string
 }
 
-function ToastItem({ id, message }: ToastItemProps) {
+const ToastItem = memo(function ToastItem({ id, message }: ToastItemProps) {
   const dismissToast = useToastStore((state) => state.dismissToast)
 
   useEffect(() => {
@@ -33,7 +33,7 @@ function ToastItem({ id, message }: ToastItemProps) {
       </button>
     </div>
   )
-}
+})
 
 export default function Toaster() {
   const toasts = useToastStore((state) => state.toasts)

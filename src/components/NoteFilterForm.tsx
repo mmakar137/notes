@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react"
+import { memo, useEffect, useId, useRef, useState } from "react"
 
 interface Props {
   onFilterChange: (
@@ -10,7 +10,7 @@ interface Props {
   onTagsChange: (tags: string[]) => void
 }
 
-export default function NoteFilterForm({
+function NoteFilterForm({
   onFilterChange,
   allTags,
   selectedTags,
@@ -243,3 +243,5 @@ export default function NoteFilterForm({
     </section>
   )
 }
+
+export default memo(NoteFilterForm)

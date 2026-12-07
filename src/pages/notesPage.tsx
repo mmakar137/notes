@@ -1,6 +1,6 @@
 import NoteCard from "../components/NoteCard"
 import type { Note, NoteDTO, NoteFilters } from "../types"
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { DB_LINK, mapNoteFromDTO, OWN_NOTES_ONLY_MESSAGE } from "../utils"
 import NoteFilterForm from "../components/NoteFilterForm"
 import { useAuthStore } from "../store/authState"
@@ -9,7 +9,7 @@ import { Navigate } from "react-router"
 import useDebounce from "../hooks/useDebounce"
 
 export default function NotesPage() {
-  const { user } = useAuthStore()
+  const user = useAuthStore((state) => state.user)
   const addToast = useToastStore((state) => state.addToast)
   const [notes, setNotes] = useState<Note[]>([])
   const [error, setError] = useState("")
@@ -19,12 +19,12 @@ export default function NotesPage() {
   const debouncedFilters = useDebounce(filters)
   const [selectedTags, setSelectedTags] = useState<string[]>([])
 
-  const handleFilterChange = (
-    filter: string,
-    fn: (params: URLSearchParams) => void
-  ) => {
-    setFilters((prev) => ({ ...prev, [filter]: fn }))
-  }
+  const handleFilterChange = useCallback(
+    (filter: string, fn: (params: URLSearchParams) => void) => {
+      setFilters((prev) => ({ ...prev, [filter]: fn }))
+    },
+    []
+  )
 
   const refetchNotes = () => {
     if (!user) {
@@ -66,31 +66,39 @@ export default function NotesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedFilters, user?.id])
 
-  const allTags = Array.from(new Set(notes.flatMap((n) => n.tags)))
+  const allTags = useMemo(
+    () => Array.from(new Set(notes.flatMap((n) => n.tags))),
+    [notes]
+  )
 
-  const visibleNotes =
-    selectedTags.length === 0
-      ? notes
-      : notes.filter((note) =>
-          selectedTags.every((tag) => note.tags.includes(tag))
-        )
+  const visibleNotes = useMemo(
+    () =>
+      selectedTags.length === 0
+        ? notes
+        : notes.filter((note) =>
+            selectedTags.every((tag) => note.tags.includes(tag))
+          ),
+    [notes, selectedTags]
+  )
 
-  const handleDelete = (id: string) => {
-    const note = notes.find((item) => item.id === id)
-    if (!note || note.authorId !== user?.id) {
-      setError(OWN_NOTES_ONLY_MESSAGE)
-      return
-    }
+  const handleDelete = useCallback(
+    (note: Note) => {
+      if (note.authorId !== user?.id) {
+        setError(OWN_NOTES_ONLY_MESSAGE)
+        return
+      }
 
-    fetch(`${DB_LINK}/notes/${id}`, { method: "DELETE" })
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        setNotes((prev) => prev.filter((note) => note.id !== id))
-        addToast(`Note "${note.title}" deleted`)
-        setError("")
-      })
-      .catch(() => setError("Could not delete the note."))
-  }
+      fetch(`${DB_LINK}/notes/${note.id}`, { method: "DELETE" })
+        .then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`)
+          setNotes((prev) => prev.filter((item) => item.id !== note.id))
+          addToast(`Note "${note.title}" deleted`)
+          setError("")
+        })
+        .catch(() => setError("Could not delete the note."))
+    },
+    [addToast, user?.id]
+  )
 
   if (!user) {
     return <Navigate to="/login" />

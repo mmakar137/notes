@@ -1,6 +1,4 @@
-import { useEffect } from "react";
 import { createBrowserRouter, Link, Outlet, RouterProvider } from "react-router";
-import { useThemeStore } from "./store/themeState"
 import Toaster from "./components/Toaster";
 import LoginPage from "../src/pages/LoginPage";
 import NotesPage from "./pages/notesPage";
@@ -92,12 +90,6 @@ const router = createBrowserRouter([
 ]);
 
 export default function App() {
-  const isDark = useThemeStore((state) => state.isDark)
-
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", isDark)
-  }, [isDark])
-
   return( 
   <ErrorBoundary>
   <Toaster />
