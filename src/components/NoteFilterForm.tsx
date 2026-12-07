@@ -1,4 +1,5 @@
 import { memo, useEffect, useId, useRef, useState } from "react"
+import useDebounce from "../hooks/useDebounce"
 
 interface Props {
   onFilterChange: (
@@ -17,6 +18,7 @@ function NoteFilterForm({
   onTagsChange,
 }: Props) {
   const [search, setSearch] = useState("")
+  const debouncedSearch = useDebounce(search)
   const [showHidden, setShowHidden] = useState(false)
   const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc")
   const [tagsOpen, setTagsOpen] = useState(false)
@@ -25,6 +27,7 @@ function NoteFilterForm({
   const tagContainerRef = useRef<HTMLDivElement>(null)
   const tagTriggerRef = useRef<HTMLButtonElement>(null)
   const tagSearchRef = useRef<HTMLInputElement>(null)
+  const didMountSearchRef = useRef(false)
   const listboxId = useId()
   const optionId = (index: number) => `${listboxId}-option-${index}`
   const query = tagQuery.trim().toLowerCase()
@@ -33,6 +36,19 @@ function NoteFilterForm({
     : allTags
   const activeOptionIndex =
     activeIndex >= 0 && activeIndex < filteredTags.length ? activeIndex : -1
+
+  useEffect(() => {
+    if (!didMountSearchRef.current) {
+      didMountSearchRef.current = true
+      if (!debouncedSearch.trim()) return
+    }
+    onFilterChange("search", (params) => {
+      const trimmed = debouncedSearch.trim()
+      if (trimmed) {
+        params.set("title:contains", trimmed)
+      }
+    })
+  }, [debouncedSearch, onFilterChange])
 
   useEffect(() => {
     if (!tagsOpen) return
@@ -50,14 +66,7 @@ function NoteFilterForm({
   const handleSearchChange = (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
-    const value = e.target.value
-    setSearch(value)
-    onFilterChange("search", (params) => {
-      const trimmed = value.trim()
-      if (trimmed) {
-        params.set("title:contains", trimmed)
-      }
-    })
+    setSearch(e.target.value)
   }
 
   const handleShowHiddenChange = (

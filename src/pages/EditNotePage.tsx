@@ -89,10 +89,11 @@ export default function EditNotePage() {
 
   useEffect(() => {
     let active = true
+    const controller = new AbortController()
     const noteId = id ?? ""
     const userId = user?.id ?? ""
 
-    fetch(ownNoteUrl(noteId, userId))
+    fetch(ownNoteUrl(noteId, userId), { signal: controller.signal })
       .then(async (res) => {
         if (!res.ok) throw new Error("LOAD_FAILED")
         return (await res.json()) as NoteDTO[]
@@ -109,7 +110,9 @@ export default function EditNotePage() {
           setError(NOTE_ACCESS_MESSAGE)
           return
         }
-        const res = await fetch(`${DB_LINK}/notes/${encodeURIComponent(noteId)}`)
+        const res = await fetch(`${DB_LINK}/notes/${encodeURIComponent(noteId)}`, {
+          signal: controller.signal,
+        })
         if (res.status === 404) throw new Error("NOT_FOUND")
         if (!res.ok) throw new Error("LOAD_FAILED")
         const note = mapNoteFromDTO((await res.json()) as NoteDTO)
@@ -124,6 +127,7 @@ export default function EditNotePage() {
       })
       .catch((e: Error) => {
         if (!active) return
+        if (e instanceof DOMException && e.name === "AbortError") return
         setError(
           e.message === "NOT_FOUND"
             ? "Note not found."
@@ -132,6 +136,7 @@ export default function EditNotePage() {
       })
     return () => {
       active = false
+      controller.abort()
     }
   }, [id, reset, user?.id])
 

@@ -6,7 +6,6 @@ import NoteFilterForm from "../components/NoteFilterForm"
 import { useAuthStore } from "../store/authState"
 import { useToastStore } from "../store/toastState"
 import { Navigate } from "react-router"
-import useDebounce from "../hooks/useDebounce"
 
 export default function NotesPage() {
   const user = useAuthStore((state) => state.user)
@@ -16,7 +15,6 @@ export default function NotesPage() {
   const [filters, setFilters] = useState<NoteFilters>({
     sort: (params) => params.set("_sort", "-createdAt"),
   })
-  const debouncedFilters = useDebounce(filters)
   const [selectedTags, setSelectedTags] = useState<string[]>([])
 
   const handleFilterChange = useCallback(
@@ -26,12 +24,11 @@ export default function NotesPage() {
     []
   )
 
-  const refetchNotes = () => {
-    if (!user) {
-      return Promise.resolve()
-    }
+  useEffect(() => {
+    if (!user) return
 
-    const params = Object.values(debouncedFilters).reduce(
+    const controller = new AbortController()
+    const params = Object.values(filters).reduce(
       (acc, fn) => {
         fn(acc)
         return acc
@@ -41,7 +38,7 @@ export default function NotesPage() {
 
     const query = params.toString() ? `?${params.toString()}` : ""
 
-    return fetch(`${DB_LINK}/notes${query}`)
+    fetch(`${DB_LINK}/notes${query}`, { signal: controller.signal })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         return res.json()
@@ -54,17 +51,16 @@ export default function NotesPage() {
         )
         setError("")
       })
-      .catch(() =>
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === "AbortError") return
         setError(
           "Could not load notes. Is the server running (npm run db)?"
         )
-      )
-  }
+      })
 
-  useEffect(() => {
-    refetchNotes()
+    return () => controller.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedFilters, user?.id])
+  }, [filters, user?.id])
 
   const allTags = useMemo(
     () => Array.from(new Set(notes.flatMap((n) => n.tags))),
