@@ -68,13 +68,6 @@ export default function NotesPage() {
     [setSearchParams]
   )
 
-  const handleTagsChange = useCallback(
-    (tags: string[]) => {
-      setSearchParams((prev) => setFilterValues(prev, { tags }))
-    },
-    [setSearchParams]
-  )
-
   useEffect(() => {
     if (!user) return
 
@@ -166,11 +159,9 @@ export default function NotesPage() {
         Notes
       </h1>
       <NoteFilterForm
-        filters={filters}
-        onFilterChange={handleFilterChange}
+        filters={searchParams}
+        setFilters={setSearchParams}
         allTags={allTags}
-        selectedTags={selectedTags}
-        onTagsChange={handleTagsChange}
       />
       {error && (
         <p className="mb-6 w-full max-w-[560px] rounded-[10px] border border-red-500/20 bg-[var(--color-error-bg)] px-4 py-3 text-[0.9rem] text-[var(--color-error-text)]">

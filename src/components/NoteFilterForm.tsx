@@ -1,27 +1,30 @@
 ﻿import { memo, useEffect, useId, useRef, useState } from "react"
-import type { NotesFilters, NotesSort } from "../types"
+import type { SetURLSearchParams } from "react-router"
+import type { NoteFilterPatch, NotesSort } from "../types"
+import {
+  PER_PAGE_OPTIONS,
+  readFilters,
+  readSelectedTags,
+  setFilterValues,
+} from "../filterParams"
 
 interface Props {
-  filters: NotesFilters
-  onFilterChange: (patch: Partial<NotesFilters>) => void
+  filters: URLSearchParams
+  setFilters: SetURLSearchParams
   allTags: string[]
-  selectedTags: string[]
-  onTagsChange: (tags: string[]) => void
 }
 
-function NoteFilterForm({
-  filters,
-  onFilterChange,
-  allTags,
-  selectedTags,
-  onTagsChange,
-}: Props) {
+function NoteFilterForm({ filters, setFilters, allTags }: Props) {
+  const values = readFilters(filters)
+  const selectedTags = readSelectedTags(filters)
   const [tagsOpen, setTagsOpen] = useState(false)
   const [tagQuery, setTagQuery] = useState("")
   const [activeIndex, setActiveIndex] = useState(-1)
   const tagContainerRef = useRef<HTMLDivElement>(null)
   const tagTriggerRef = useRef<HTMLButtonElement>(null)
   const tagSearchRef = useRef<HTMLInputElement>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const showHiddenRef = useRef<HTMLInputElement>(null)
   const listboxId = useId()
   const optionId = (index: number) => `${listboxId}-option-${index}`
   const query = tagQuery.trim().toLowerCase()
@@ -30,6 +33,25 @@ function NoteFilterForm({
     : allTags
   const activeOptionIndex =
     activeIndex >= 0 && activeIndex < filteredTags.length ? activeIndex : -1
+
+  const updateFilters = (patch: NoteFilterPatch) => {
+    setFilters((prev) => setFilterValues(prev, patch))
+  }
+
+  // The text input and checkbox stay uncontrolled so users can type spaces
+  // freely (and keep focus). Sync them only when the URL changes externally,
+  // for example after following the header "Notes" link or going back.
+  useEffect(() => {
+    if (searchRef.current && searchRef.current.value !== values.search) {
+      searchRef.current.value = values.search
+    }
+  }, [values.search])
+
+  useEffect(() => {
+    if (showHiddenRef.current) {
+      showHiddenRef.current.checked = values.showHidden
+    }
+  }, [values.showHidden])
 
   useEffect(() => {
     if (!tagsOpen) return
@@ -48,7 +70,7 @@ function NoteFilterForm({
     const next = selectedTags.includes(tag)
       ? selectedTags.filter((t) => t !== tag)
       : [...selectedTags, tag]
-    onTagsChange(next)
+    updateFilters({ tags: next })
   }
 
   const handleTagKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -90,26 +112,28 @@ function NoteFilterForm({
 
       <div className="flex flex-wrap items-center gap-3">
         <input
+          ref={searchRef}
           type="text"
           placeholder="Search"
-          value={filters.search}
-          onChange={(e) => onFilterChange({ search: e.target.value })}
+          defaultValue={values.search}
+          onChange={(e) => updateFilters({ search: e.target.value })}
           className={controlClass}
         />
 
         <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
           <input
+            ref={showHiddenRef}
             type="checkbox"
-            checked={filters.showHidden}
-            onChange={(e) => onFilterChange({ showHidden: e.target.checked })}
+            defaultChecked={values.showHidden}
+            onChange={(e) => updateFilters({ showHidden: e.target.checked })}
             className="h-4 w-4 cursor-pointer accent-blue-600"
           />
           Show Hidden
         </label>
 
         <select
-          value={filters.sort}
-          onChange={(e) => onFilterChange({ sort: e.target.value as NotesSort })}
+          value={values.sort}
+          onChange={(e) => updateFilters({ sort: e.target.value as NotesSort })}
           className={controlClass}
         >
           <option value="desc">Newest first</option>
@@ -119,13 +143,15 @@ function NoteFilterForm({
         <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
           Per page
           <select
-            value={filters.perPage}
-            onChange={(e) => onFilterChange({ perPage: Number(e.target.value) })}
+            value={values.perPage}
+            onChange={(e) => updateFilters({ perPage: Number(e.target.value) })}
             className={controlClass}
           >
-            <option value={10}>10</option>
-            <option value={20}>20</option>
-            <option value={50}>50</option>
+            {PER_PAGE_OPTIONS.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
           </select>
         </label>
       </div>
