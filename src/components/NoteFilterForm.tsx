@@ -1,33 +1,27 @@
-import { memo, useEffect, useId, useRef, useState } from "react"
-import useDebounce from "../hooks/useDebounce"
+﻿import { memo, useEffect, useId, useRef, useState } from "react"
+import type { NotesFilters, NotesSort } from "../types"
 
 interface Props {
-  onFilterChange: (
-    filter: string,
-    fn: (params: URLSearchParams) => void
-  ) => void
+  filters: NotesFilters
+  onFilterChange: (patch: Partial<NotesFilters>) => void
   allTags: string[]
   selectedTags: string[]
   onTagsChange: (tags: string[]) => void
 }
 
 function NoteFilterForm({
+  filters,
   onFilterChange,
   allTags,
   selectedTags,
   onTagsChange,
 }: Props) {
-  const [search, setSearch] = useState("")
-  const debouncedSearch = useDebounce(search)
-  const [showHidden, setShowHidden] = useState(false)
-  const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc")
   const [tagsOpen, setTagsOpen] = useState(false)
   const [tagQuery, setTagQuery] = useState("")
   const [activeIndex, setActiveIndex] = useState(-1)
   const tagContainerRef = useRef<HTMLDivElement>(null)
   const tagTriggerRef = useRef<HTMLButtonElement>(null)
   const tagSearchRef = useRef<HTMLInputElement>(null)
-  const didMountSearchRef = useRef(false)
   const listboxId = useId()
   const optionId = (index: number) => `${listboxId}-option-${index}`
   const query = tagQuery.trim().toLowerCase()
@@ -36,19 +30,6 @@ function NoteFilterForm({
     : allTags
   const activeOptionIndex =
     activeIndex >= 0 && activeIndex < filteredTags.length ? activeIndex : -1
-
-  useEffect(() => {
-    if (!didMountSearchRef.current) {
-      didMountSearchRef.current = true
-      if (!debouncedSearch.trim()) return
-    }
-    onFilterChange("search", (params) => {
-      const trimmed = debouncedSearch.trim()
-      if (trimmed) {
-        params.set("title:contains", trimmed)
-      }
-    })
-  }, [debouncedSearch, onFilterChange])
 
   useEffect(() => {
     if (!tagsOpen) return
@@ -62,34 +43,6 @@ function NoteFilterForm({
     document.addEventListener("pointerdown", handlePointerDown)
     return () => document.removeEventListener("pointerdown", handlePointerDown)
   }, [tagsOpen])
-
-  const handleSearchChange = (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    setSearch(e.target.value)
-  }
-
-  const handleShowHiddenChange = (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const checked = e.target.checked
-    setShowHidden(checked)
-    onFilterChange("showHidden", (params) => {
-      if (!checked) {
-        params.set("hidden", "false")
-      }
-    })
-  }
-
-  const handleSortChange = (
-  e: React.ChangeEvent<HTMLSelectElement>
-) => {
-  const value = e.target.value as "desc" | "asc"
-  setSortOrder(value)
-  onFilterChange("sort", (params) => {
-    params.set("_sort", value === "desc" ? "-createdAt" : "createdAt")
-  })
-}
 
   const handleTagToggle = (tag: string) => {
     const next = selectedTags.includes(tag)
@@ -139,27 +92,42 @@ function NoteFilterForm({
         <input
           type="text"
           placeholder="Search"
-          value={search}
-          onChange={handleSearchChange}
+          value={filters.search}
+          onChange={(e) => onFilterChange({ search: e.target.value })}
           className={controlClass}
         />
+
         <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
           <input
             type="checkbox"
-            checked={showHidden}
-            onChange={handleShowHiddenChange}
+            checked={filters.showHidden}
+            onChange={(e) => onFilterChange({ showHidden: e.target.checked })}
             className="h-4 w-4 cursor-pointer accent-blue-600"
           />
           Show Hidden
         </label>
+
         <select
-          value={sortOrder}
-          onChange={handleSortChange}
+          value={filters.sort}
+          onChange={(e) => onFilterChange({ sort: e.target.value as NotesSort })}
           className={controlClass}
         >
           <option value="desc">Newest first</option>
           <option value="asc">Oldest first</option>
         </select>
+
+        <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
+          Per page
+          <select
+            value={filters.perPage}
+            onChange={(e) => onFilterChange({ perPage: Number(e.target.value) })}
+            className={controlClass}
+          >
+            <option value={10}>10</option>
+            <option value={20}>20</option>
+            <option value={50}>50</option>
+          </select>
+        </label>
       </div>
 
       <div ref={tagContainerRef} className="relative w-64">
@@ -185,7 +153,7 @@ function NoteFilterForm({
                 ? "All"
                 : `${selectedTags.length} selected`}
           </span>
-          <span aria-hidden="true">▾</span>
+          <span aria-hidden="true">?</span>
         </button>
 
         {tagsOpen && allTags.length > 0 && (
@@ -234,7 +202,7 @@ function NoteFilterForm({
                     }`}
                   >
                     <span aria-hidden="true" className="w-3">
-                      {selected ? "✓" : ""}
+                      {selected ? "?" : ""}
                     </span>
                     {tag}
                   </div>

@@ -1,70 +1,71 @@
-import NoteCard from "../components/NoteCard"
-import type { Note, NoteDTO, NoteFilters } from "../types"
+﻿import NoteCard from "../components/NoteCard"
+import type { Note, NotesFilters } from "../types"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useWindowVirtualizer } from "@tanstack/react-virtual"
-import { DB_LINK, mapNoteFromDTO, OWN_NOTES_ONLY_MESSAGE } from "../utils"
+import { fetchNotes, OWN_NOTES_ONLY_MESSAGE, DB_LINK } from "../utils"
 import NoteFilterForm from "../components/NoteFilterForm"
 import { useAuthStore } from "../store/authState"
 import { useToastStore } from "../store/toastState"
 import { Navigate } from "react-router"
+import useDebounce from "../hooks/useDebounce"
+
+const DEFAULT_FILTERS: NotesFilters = {
+  search: "",
+  showHidden: false,
+  sort: "desc",
+  perPage: 10,
+  page: 1,
+}
 
 export default function NotesPage() {
   const user = useAuthStore((state) => state.user)
   const addToast = useToastStore((state) => state.addToast)
   const [notes, setNotes] = useState<Note[]>([])
   const [error, setError] = useState("")
-  const [filters, setFilters] = useState<NoteFilters>({
-    sort: (params) => params.set("_sort", "-createdAt"),
-  })
+  const [pages, setPages] = useState(1)
+  const [filters, setFilters] = useState<NotesFilters>(DEFAULT_FILTERS)
   const [selectedTags, setSelectedTags] = useState<string[]>([])
   const listRef = useRef<HTMLDivElement>(null)
   const [columns, setColumns] = useState(1)
   const [scrollMargin, setScrollMargin] = useState(0)
 
-  const handleFilterChange = useCallback(
-    (filter: string, fn: (params: URLSearchParams) => void) => {
-      setFilters((prev) => ({ ...prev, [filter]: fn }))
-    },
-    []
+  const debouncedSearch = useDebounce(filters.search)
+
+  const requestFilters = useMemo(
+    () => ({ ...filters, search: debouncedSearch }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- search is applied via debouncedSearch; only non-search fields should trigger immediately
+    [debouncedSearch, filters.showHidden, filters.sort, filters.perPage, filters.page]
   )
+
+  const handleFilterChange = useCallback((patch: Partial<NotesFilters>) => {
+    setFilters((prev) => {
+      const next = { ...prev, ...patch }
+      if (!("page" in patch)) {
+        next.page = 1
+      }
+      return next
+    })
+  }, [])
 
   useEffect(() => {
     if (!user) return
 
     const controller = new AbortController()
-    const params = Object.values(filters).reduce(
-      (acc, fn) => {
-        fn(acc)
-        return acc
-      },
-      new URLSearchParams()
-    )
 
-    const query = params.toString() ? `?${params.toString()}` : ""
-
-    fetch(`${DB_LINK}/notes${query}`, { signal: controller.signal })
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        return res.json()
-      })
-      .then((data: NoteDTO[]) => {
-        setNotes(
-          data
-            .map(mapNoteFromDTO)
-            .filter((note) => note.authorId === user.id)
-        )
+    fetchNotes(requestFilters, user.id, controller.signal)
+      .then((result) => {
+        setNotes(result.notes)
+        setPages(result.pages)
         setError("")
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === "AbortError") return
-        setError(
-          "Could not load notes. Is the server running (npm run db)?"
-        )
+        setError("Could not load notes. Is the server running (npm run db)?")
       })
 
     return () => controller.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters, user?.id])
+  }, [requestFilters, user?.id])
 
   const allTags = useMemo(
     () => Array.from(new Set(notes.flatMap((n) => n.tags))),
@@ -137,6 +138,7 @@ export default function NotesPage() {
         Notes
       </h1>
       <NoteFilterForm
+        filters={filters}
         onFilterChange={handleFilterChange}
         allTags={allTags}
         selectedTags={selectedTags}
@@ -191,6 +193,27 @@ export default function NotesPage() {
           </div>
         </div>
       )}
+      <div className="mt-6 flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => handleFilterChange({ page: Math.max(1, filters.page - 1) })}
+          disabled={filters.page <= 1}
+          className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text)] transition-colors duration-150 hover:bg-[var(--color-surface-muted)] disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          Prev
+        </button>
+        <span className="text-sm text-[var(--color-text-muted)]">
+          Page {filters.page} of {pages}
+        </span>
+        <button
+          type="button"
+          onClick={() => handleFilterChange({ page: Math.min(pages, filters.page + 1) })}
+          disabled={filters.page >= pages}
+          className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text)] transition-colors duration-150 hover:bg-[var(--color-surface-muted)] disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          Next
+        </button>
+      </div>
     </div>
   )
 }
