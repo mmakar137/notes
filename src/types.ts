@@ -28,6 +28,10 @@ export interface NotesFilters {
   page: number
 }
 
+export interface NoteFilterPatch extends Partial<NotesFilters> {
+  tags?: string[]
+}
+
 export interface User {
   "id": string
   "email": string
