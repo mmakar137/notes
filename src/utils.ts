@@ -18,7 +18,6 @@ export async function fetchNotes(
 ): Promise<NotesPageResult> {
   const values = readFilters(filters)
   const params = new URLSearchParams()
-  params.set("authorId", userId)
   params.set("_sort", values.sort === "asc" ? "createdAt" : "-createdAt")
   params.set("_per_page", String(values.perPage))
   params.set("_page", String(values.page))
@@ -27,18 +26,22 @@ export async function fetchNotes(
     params.set("hidden", "false")
   }
 
+  // Use _where for authorId so json-server compares strings as strings.
+  // Plain `authorId=1` is coerced to a number and won't match seeded "1".
+  const where: {
+    authorId: { eq: string }
+    or?: Array<{ title: { contains: string } } | { content: { contains: string } }>
+  } = { authorId: { eq: userId } }
+
   const search = values.search.trim()
   if (search) {
-    params.set(
-      "_where",
-      JSON.stringify({
-        or: [
-          { title: { contains: search } },
-          { content: { contains: search } },
-        ],
-      })
-    )
+    where.or = [
+      { title: { contains: search } },
+      { content: { contains: search } },
+    ]
   }
+
+  params.set("_where", JSON.stringify(where))
 
   const res = await fetch(`${DB_LINK}/notes?${params.toString()}`, { signal })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
